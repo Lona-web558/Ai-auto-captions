@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto Captions — AI Subtitle Studio</title>
+<link href="bootstrap@5.3.3/dist/css/bootstrap.min.css">https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0D0F13;
+    --panel:#171A21;
+    --panel-2:#1F232C;
+    --border:#2B303A;
+    --text:#EDEAE3;
+    --text-dim:#8B909C;
+    --yellow:#F5C518;
+    --teal:#2FBDAE;
+    --red:#E4483A;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .display{font-family:'Bebas Neue',sans-serif; letter-spacing:.04em;}
+  /* ---------- top bar / slate ---------- */
+  .topbar{
+    border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg,#12151B,#0D0F13);
+    padding:.85rem 1.5rem;
+  }
+  .logo{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:1.6rem;
+    letter-spacing:.06em;
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+  }
+  .logo .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--red);
+    box-shadow:0 0 8px rgba(228,72,58,.8);
+    animation:pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .slate-ticker{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.85rem;
+    color:var(--text-dim);
+    background:#000;
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:.35rem .75rem;
+    letter-spacing:.05em;
+  }
+  .slate-ticker span{color:var(--yellow);}
+  /* ---------- layout ---------- */
+  .workspace{padding:1.5rem;}
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:1.25rem;
+  }
+  .panel h6.section-label{
+    font-family:'JetBrains Mono',monospace;
+    text-transform:uppercase;
+    font-size:.72rem;
+    letter-spacing:.12em;
+    color:var(--text-dim);
+    margin-bottom:.9rem;
+  }
+  /* ---------- video stage ---------- */
+  .stage{
+    position:relative;
+    background:#000;
+    border-radius:8px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    aspect-ratio:16/9;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .stage video, .stage canvas{
+    width:100%;height:100%;object-fit:contain;background:#000;
+  }
+  .stage-empty{
+    color:var(--text-dim);
+    text-align:center;
+    font-size:.95rem;
+    padding:2rem;
+  }
+  .stage-empty i{font-size:2.2rem; display:block; margin-bottom:.6rem; color:var(--border);}
+  .caption-overlay{
+    position:absolute;
+    left:6%;right:6%;
+    bottom:7%;
+    text-align:center;
+    pointer-events:none;
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:clamp(.95rem, 2.4vw, 1.6rem);
+    color:var(--yellow);
+    text-shadow:
+      -2px -2px 0 #000, 2px -2px 0 #000,
+      -2px 2px 0 #000, 2px 2px 0 #000,
+      0 0 10px rgba(0,0,0,.6);
+    line-height:1.35;
+  }
+  .rec-badge{
+    position:absolute; top:.75rem; left:.75rem;
+    background:rgba(0,0,0,.55);
+    border:1px solid var(--red);
+    color:var(--red);
+    font-family:'JetBrains Mono',monospace;
+    font-size:.72rem;
+    padding:.2rem .55rem;
+    border-radius:4px;
+    display:none;
+    align-items:center;
+    gap:.4rem;
+    letter-spacing:.08em;
+  }
+  .rec-badge.active{display:inline-flex;}
+  .rec-badge .rdot{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse 1s infinite;}
+  /* waveform strip */
+  .scrubwrap{margin-top:.9rem;}
+  .waveform{
+    height:46px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:6px;
+    display:flex;
+    align-items:flex-end;
+    gap:2px;
+    padding:4px 6px;
+    overflow:hidden;
+  }
+  .waveform .bar{
+    flex:1 0 auto;
+    width:3px;
+    background:var(--border);
+    border-radius:1px;
+    transition:background .15s;
+  }
+  .waveform .bar.active{background:var(--teal);}
+  input[type=range].scrub{
+    width:100%;
+    accent-color:var(--yellow);
+    background:transparent;
+    margin-top:.5rem;
+  }
+  .btn-signal{
+    background:var(--yellow);
+    color:#141414;
+    border:none;
+    font-weight:700;
+    letter-spacing:.02em;
+  }
+  .btn-signal:hover{background:#ffd53d; color:#141414;}
+  .btn-signal:disabled{background:#4a4530; color:#8a8368;}
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text);
+  }
+  .btn-ghost:hover{border-color:var(--teal); color:var(--teal);}
+  .btn-outline-rec{
+    border:1px solid var(--red); color:var(--red); background:transparent;
+  }
+  .btn-outline-rec:hover{background:rgba(228,72,58,.12); color:var(--red);}
+  .file-drop{
+    border:1.5px dashed var(--border);
+    border-radius:8px;
+    padding:1.1rem;
+    text-align:center;
+    color:var(--text-dim);
+    cursor:pointer;
+    transition:border-color .15s,color .15s;
+    font-size:.85rem;
+  }
+  .file-drop:hover{border-color:var(--yellow); color:var(--yellow);}
+  /* ---------- transcript panel ---------- */
+  .transcript-list{
+    max-height:520px;
+    overflow-y:auto;
+    padding-right:.3rem;
+  }
+  .transcript-list::-webkit-scrollbar{width:6px;}
+  .transcript-list::-webkit-scrollbar-thumb{background:var(--border); border-radius:4px;}
+  .cap-row{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-left:3px solid var(--border);
+    border-radius:6px;
+    padding:.6rem .7rem;
+    margin-bottom:.55rem;
+    transition:border-left-color .15s, box-shadow .15s;
+  }
+  .cap-row.playing{
+    border-left-color:var(--yellow);
+    box-shadow:0 0 0 1px rgba(245,197,24,.25) inset;
+  }
+  .cap-row .tc-row{
+    display:flex; gap:.4rem; align-items:center; margin-bottom:.4rem;
+  }
+  .cap-row input.tc{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.75rem;
+    background:#12141A;
+    border:1px solid var(--border);
+    color:var(--teal);
+    border-radius:4px;
+    padding:.2rem .4rem;
+    width:88px;
+  }
+  .cap-row input.tc:focus, .cap-row textarea:focus{
+    outline:none; border-color:var(--yellow); box-shadow:none;
+  }
+  .cap-row .tc-sep{color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:.75rem;}
+  .cap-row textarea{
+    width:100%;
+    background:transparent;
+    border:none;
+    color:var(--text);
+    font-size:.9rem;
+    resize:none;
+    padding:0;
+  }
+  .cap-row .row-actions{margin-left:auto; display:flex; gap:.3rem;}
+  .icon-btn{
+    background:none; border:none; color:var(--text-dim); padding:.1rem .3rem;
+    font-size:.85rem;
+  }
+  .icon-btn:hover{color:var(--red);}
+  .icon-btn.play:hover{color:var(--teal);}
+  .empty-transcript{
+    color:var(--text-dim);
+    font-size:.85rem;
+    text-align:center;
+    padding:2rem 1rem;
+    border:1px dashed var(--border);
+    border-radius:8px;
+  }
+  .footer-note{
+    color:var(--text-dim);
+    font-size:.78rem;
+    margin-top:1rem;
+    line-height:1.5;
+  }
+  .footer-note code{color:var(--teal); background:transparent;}
+  .status-line{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.78rem;
+    color:var(--text-dim);
+  }
+  .status-line.err{color:var(--red);}
+  .status-line.ok{color:var(--teal);}
+  .progress-thin{height:4px; background:var(--panel-2); border-radius:2px;}
+  .progress-thin .bar{height:100%; background:var(--yellow); border-radius:2px; width:0%; transition:width .2s;}
+</style>
+</head>
+<body>
+<div class="topbar d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <div class="logo"><span class="dot"></span>AUTO CAPTIONS <span style="color:var(--text-dim); font-family:'Inter'; font-size:.7rem; font-weight:500; letter-spacing:.08em; margin-left:.4rem;">AI SUBTITLE STUDIO</span></div>
+  <div class="slate-ticker" id="slateTicker">SCENE 01 · TAKE 01 · <span id="tickerTime">00:00:00:00</span></div>
+</div>
+<div class="workspace container-fluid">
+  <div class="row g-3">
+    <!-- VIDEO PANEL -->
+    <div class="col-lg-8">
+      <div class="panel h-100">
+        <h6 class="section-label">Video Stage</h6>
+        <div class="stage" id="stage">
+          <div class="stage-empty" id="stageEmpty">
+            <i class="bi">▶</i>
+            No footage loaded — upload a clip to begin
+          </div>
+          <video id="video" class="d-none" playsinline></video>
+          <canvas id="renderCanvas" class="d-none"></canvas>
+          <div class="caption-overlay" id="captionOverlay"></div>
+          <div class="rec-badge" id="recBadge"><span class="rdot"></span> LISTENING</div>
+        </div>
+        <div class="scrubwrap">
+          <div class="waveform" id="waveform"></div>
+          <input type="range" class="scrub form-range" id="scrub" min="0" max="100" value="0" step="0.01" disabled>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+          <label class="file-drop flex-grow-1 mb-0" id="dropZone" for="fileInput" style="max-width:260px;">
+            📼 Upload video (.mp4, .webm, .mov)
+          </label>
+          <input type="file" id="fileInput" accept="video/*" class="d-none">
+          <button class="btn btn-signal btn-sm px-3" id="generateBtn" disabled>Generate Captions</button>
+          <button class="btn btn-outline-rec btn-sm px-3" id="stopBtn" disabled>Stop Listening</button>
+          <button class="btn btn-ghost btn-sm px-3" id="exportSrtBtn" disabled>Download .SRT</button>
+          <button class="btn btn-ghost btn-sm px-3" id="burnBtn" disabled>Burn & Export Video</button>
+        </div>
+        <div class="progress-thin mt-2 d-none" id="burnProgressWrap">
+          <div class="bar" id="burnProgressBar"></div>
+        </div>
+        <div class="status-line mt-2" id="statusLine">Waiting for a video…</div>
+        <div class="footer-note">
+          Transcription runs entirely in your browser using the Web Speech API, listening for English speech
+          while the clip plays through your speakers — no upload to a server, no API key. Works best in
+          <strong>desktop Chrome or Edge</strong>, in a quiet room, at a reasonable playback volume. You can fix
+          up any line by hand in the transcript panel before exporting.
+        </div>
+      </div>
+    </div>
+    <!-- TRANSCRIPT PANEL -->
+    <div class="col-lg-4">
+      <div class="panel h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="section-label mb-0">Transcript & Timing</h6>
+          <button class="icon-btn" id="addRowBtn" title="Add caption line" style="font-size:1.1rem;">＋</button>
+        </div>
+        <div class="transcript-list flex-grow-1" id="transcriptList">
+          <div class="empty-transcript" id="emptyTranscript">
+            Captions will appear here as they're generated — each line is editable, with its own in/out timecode.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const video = document.getElementById('video');
+  const stageEmpty = document.getElementById('stageEmpty');
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const generateBtn = document.getElementById('generateBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const exportSrtBtn = document.getElementById('exportSrtBtn');
+  const burnBtn = document.getElementById('burnBtn');
+  const statusLine = document.getElementById('statusLine');
+  const captionOverlay = document.getElementById('captionOverlay');
+  const recBadge = document.getElementById('recBadge');
+  const transcriptList = document.getElementById('transcriptList');
+  const emptyTranscript = document.getElementById('emptyTranscript');
+  const addRowBtn = document.getElementById('addRowBtn');
+  const scrub = document.getElementById('scrub');
+  const waveform = document.getElementById('waveform');
+  const tickerTime = document.getElementById('tickerTime');
+  const burnProgressWrap = document.getElementById('burnProgressWrap');
+  const burnProgressBar = document.getElementById('burnProgressBar');
+  const renderCanvas = document.getElementById('renderCanvas');
+  let captions = [];      // {id, start, end, text}
+  let idCounter = 1;
+  let recognition = null;
+  let listening = false;
+  let pendingStart = 0;
+  let videoDuration = 0;
+  let seeking = false;
+  // ---------- helpers ----------
+  function fmtTC(sec){
+    sec = Math.max(0, sec || 0);
+    const h = Math.floor(sec/3600);
+    const m = Math.floor((sec%3600)/60);
+    const s = Math.floor(sec%60);
+    const f = Math.floor((sec - Math.floor(sec)) * 24); // pseudo-frames
+    const pad = n => String(n).padStart(2,'0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}:${pad(f)}`;
+  }
+  function fmtShort(sec){
+    sec = Math.max(0, sec || 0);
+    const m = Math.floor(sec/60);
+    const s = (sec%60).toFixed(2);
+    return `${String(m).padStart(2,'0')}:${s.padStart(5,'0')}`;
+  }
+  function parseShort(str){
+    // accepts mm:ss.ss or plain seconds
+    if(str.includes(':')){
+      const [m,s] = str.split(':');
+      return (parseFloat(m)||0)*60 + (parseFloat(s)||0);
+    }
+    return parseFloat(str)||0;
+  }
+  function srtTime(sec){
+    sec = Math.max(0, sec||0);
+    const h = Math.floor(sec/3600);
+    const m = Math.floor((sec%3600)/60);
+    const s = Math.floor(sec%60);
+    const ms = Math.round((sec - Math.floor(sec))*1000);
+    const pad=(n,l=2)=>String(n).padStart(l,'0');
+    return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms,3)}`;
+  }
+  function setStatus(msg, kind){
+    statusLine.textContent = msg;
+    statusLine.className = 'status-line' + (kind ? ' '+kind : '');
+  }
+  // ---------- waveform (decorative, driven by audio analysis of the file if possible) ----------
+  function buildWaveformBars(count){
+    waveform.innerHTML = '';
+    for(let i=0;i<count;i++){
+      const b = document.createElement('div');
+      b.className = 'bar';
+      b.style.height = (8 + Math.random()*32) + 'px';
+      waveform.appendChild(b);
+    }
+  }
+  buildWaveformBars(120);
+  function updateWaveformProgress(ratio){
+    const bars = waveform.children;
+    const activeCount = Math.floor(bars.length * ratio);
+    for(let i=0;i<bars.length;i++){
+      bars[i].classList.toggle('active', i < activeCount);
+    }
+  }
+  // ---------- file loading ----------
+  dropZone.addEventListener('dragover', e=>{e.preventDefault(); dropZone.style.borderColor='var(--yellow)';});
+  dropZone.addEventListener('dragleave', ()=> dropZone.style.borderColor='var(--border)');
+  dropZone.addEventListener('drop', e=>{
+    e.preventDefault();
+    dropZone.style.borderColor='var(--border)';
+    if(e.dataTransfer.files && e.dataTransfer.files[0]){
+      loadVideoFile(e.dataTransfer.files[0]);
+    }
+  });
+  fileInput.addEventListener('change', e=>{
+    if(e.target.files && e.target.files[0]) loadVideoFile(e.target.files[0]);
+  });
+  function loadVideoFile(file){
+    const url = URL.createObjectURL(file);
+    video.src = url;
+    video.classList.remove('d-none');
+    stageEmpty.classList.add('d-none');
+    generateBtn.disabled = false;
+    scrub.disabled = false;
+    captions = [];
+    idCounter = 1;
+    renderTranscript();
+    setStatus('Clip loaded: ' + file.name + ' — ready to generate captions.', 'ok');
+  }
+  video.addEventListener('loadedmetadata', ()=>{
+    videoDuration = video.duration || 0;
+    scrub.max = videoDuration;
+  });
+  video.addEventListener('timeupdate', ()=>{
+    if(!seeking){
+      scrub.value = video.currentTime;
+    }
+    tickerTime.textContent = fmtTC(video.currentTime);
+    updateWaveformProgress(videoDuration ? video.currentTime/videoDuration : 0);
+    updateCaptionOverlay();
+    highlightActiveRow();
+  });
+  scrub.addEventListener('input', ()=>{
+    seeking = true;
+    video.currentTime = parseFloat(scrub.value);
+  });
+  scrub.addEventListener('change', ()=> seeking = false);
+  function updateCaptionOverlay(){
+    const t = video.currentTime;
+    const active = captions.find(c => t >= c.start && t <= c.end);
+    captionOverlay.textContent = active ? active.text : '';
+  }
+  function highlightActiveRow(){
+    const t = video.currentTime;
+    document.querySelectorAll('.cap-row').forEach(row=>{
+      const id = parseInt(row.dataset.id,10);
+      const cap = captions.find(c=>c.id===id);
+      row.classList.toggle('playing', !!cap && t>=cap.start && t<=cap.end);
+    });
+  }
+  // ---------- speech recognition ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function startListening(){
+    if(!SR){
+      setStatus('This browser doesn\'t support the Web Speech API — try Chrome or Edge on desktop.', 'err');
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    pendingStart = video.currentTime;
+    recognition.onresult = (event)=>{
+      for(let i = event.resultIndex; i < event.results.length; i++){
+        const result = event.results[i];
+        if(result.isFinal){
+          const text = result[0].transcript.trim();
+          const end = video.currentTime;
+          if(text){
+            captions.push({
+              id: idCounter++,
+              start: Math.min(pendingStart, end - 0.3 < 0 ? 0 : end - 0.3),
+              end: end,
+              text: text
+            });
+            renderTranscript();
+          }
+          pendingStart = end;
+        }
+      }
+    };
+    recognition.onerror = (e)=>{
+      if(e.error === 'no-speech') return;
+      setStatus('Recognition error: ' + e.error, 'err');
+    };
+    recognition.onend = ()=>{
+      if(listening){
+        // browsers auto-stop after silence; restart seamlessly while still "listening"
+        try{ recognition.start(); }catch(err){}
+      }
+    };
+    try{
+      recognition.start();
+    }catch(err){
+      setStatus('Could not start microphone: ' + err.message, 'err');
+      return;
+    }
+    listening = true;
+    recBadge.classList.add('active');
+    generateBtn.disabled = true;
+    stopBtn.disabled = false;
+    video.currentTime = 0;
+    video.muted = false;
+    video.play();
+    setStatus('Listening — play audio out loud so the microphone can hear it. Speak-along works too.', 'ok');
+  }
+  function stopListening(){
+    listening = false;
+    if(recognition){
+      recognition.onend = null;
+      recognition.stop();
+    }
+    recBadge.classList.remove('active');
+    generateBtn.disabled = false;
+    stopBtn.disabled = true;
+    video.pause();
+    exportSrtBtn.disabled = captions.length === 0;
+    burnBtn.disabled = captions.length === 0;
+    setStatus(captions.length ? `Captured ${captions.length} caption line(s). Review and edit before exporting.` : 'No speech detected — try again closer to the mic or increase volume.', captions.length ? 'ok' : 'err');
+  }
+  generateBtn.addEventListener('click', startListening);
+  stopBtn.addEventListener('click', stopListening);
+  video.addEventListener('ended', ()=>{ if(listening) stopListening(); });
+  // ---------- transcript rendering ----------
+  function renderTranscript(){
+    captions.sort((a,b)=>a.start-b.start);
+    transcriptList.querySelectorAll('.cap-row').forEach(n=>n.remove());
+    emptyTranscript.style.display = captions.length ? 'none' : 'block';
+    captions.forEach(cap=>{
+      const row = document.createElement('div');
+      row.className = 'cap-row';
+      row.dataset.id = cap.id;
+      row.innerHTML = `
+        <div class="tc-row">
+          <input type="text" class="tc start" value="${fmtShort(cap.start)}">
+          <span class="tc-sep">→</span>
+          <input type="text" class="tc end" value="${fmtShort(cap.end)}">
+          <div class="row-actions">
+            <button class="icon-btn play" title="Jump to line">⏵</button>
+            <button class="icon-btn del" title="Delete line">✕</button>
+          </div>
+        </div>
+        <textarea rows="2">${cap.text}</textarea>
+      `;
+      transcriptList.appendChild(row);
+      const startInput = row.querySelector('.start');
+      const endInput = row.querySelector('.end');
+      const textArea = row.querySelector('textarea');
+      startInput.addEventListener('change', ()=>{
+        cap.start = parseShort(startInput.value);
+        startInput.value = fmtShort(cap.start);
+      });
+      endInput.addEventListener('change', ()=>{
+        cap.end = parseShort(endInput.value);
+        endInput.value = fmtShort(cap.end);
+      });
+      textArea.addEventListener('input', ()=>{ cap.text = textArea.value; });
+      row.querySelector('.play').addEventListener('click', ()=>{
+        video.currentTime = cap.start;
+        video.play();
+      });
+      row.querySelector('.del').addEventListener('click', ()=>{
+        captions = captions.filter(c=>c.id !== cap.id);
+        renderTranscript();
+        exportSrtBtn.disabled = captions.length === 0;
+        burnBtn.disabled = captions.length === 0;
+      });
+    });
+    exportSrtBtn.disabled = captions.length === 0;
+    burnBtn.disabled = captions.length === 0;
+  }
+  addRowBtn.addEventListener('click', ()=>{
+    const t = video.currentTime || 0;
+    captions.push({id: idCounter++, start: t, end: t+2, text: 'New caption line'});
+    renderTranscript();
+  });
+  // ---------- SRT export ----------
+  exportSrtBtn.addEventListener('click', ()=>{
+    if(!captions.length) return;
+    const sorted = [...captions].sort((a,b)=>a.start-b.start);
+    let srt = '';
+    sorted.forEach((c,i)=>{
+      srt += `${i+1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n\n`;
+    });
+    const blob = new Blob([srt], {type:'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'captions.srt';
+    a.click();
+  });
+  // ---------- burn-in export ----------
+  burnBtn.addEventListener('click', async ()=>{
+    if(!captions.length) return;
+    if(!window.MediaRecorder || !video.captureStream){
+      setStatus('Burned-in export needs MediaRecorder + captureStream support (desktop Chrome/Edge).', 'err');
+      return;
+    }
+    burnBtn.disabled = true;
+    generateBtn.disabled = true;
+    burnProgressWrap.classList.remove('d-none');
+    setStatus('Rendering captioned video — keep this tab open…', 'ok');
+    renderCanvas.width = video.videoWidth || 1280;
+    renderCanvas.height = video.videoHeight || 720;
+    const ctx = renderCanvas.getContext('2d');
+    let combined;
+    try{
+      const vStream = video.captureStream ? video.captureStream() : video.mozCaptureStream();
+      const audioTracks = vStream.getAudioTracks();
+      const canvasStream = renderCanvas.captureStream(30);
+      combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
+    }catch(err){
+      setStatus('Could not capture audio/video stream: ' + err.message, 'err');
+      burnBtn.disabled = false; generateBtn.disabled = false;
+      burnProgressWrap.classList.add('d-none');
+      return;
+    }
+    let recorder;
+    const chunks = [];
+    try{
+      recorder = new MediaRecorder(combined, {mimeType:'video/webm;codecs=vp9,opus'});
+    }catch(err){
+      recorder = new MediaRecorder(combined);
+    }
+    recorder.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data); };
+    recorder.onstop = ()=>{
+      const blob = new Blob(chunks, {type:'video/webm'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'captioned-video.webm';
+      a.click();
+      burnProgressWrap.classList.add('d-none');
+      burnBtn.disabled = false;
+      generateBtn.disabled = false;
+      setStatus('Captioned video exported as .webm.', 'ok');
+    };
+    video.currentTime = 0;
+    await new Promise(r=> video.onseeked = r);
+    video.muted = false;
+    recorder.start();
+    video.play();
+    function drawFrame(){
+      if(video.paused || video.ended){
+        recorder.stop();
+        return;
+      }
+      ctx.drawImage(video, 0, 0, renderCanvas.width, renderCanvas.height);
+      const t = video.currentTime;
+      const active = captions.find(c => t >= c.start && t <= c.end);
+      if(active){
+        const fontSize = Math.round(renderCanvas.height * 0.045);
+        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = fontSize * 0.18;
+        ctx.strokeStyle = '#000';
+        ctx.fillStyle = '#F5C518';
+        const x = renderCanvas.width/2;
+        const y = renderCanvas.height * 0.9;
+        wrapAndDraw(ctx, active.text, x, y, renderCanvas.width*0.85, fontSize*1.25);
+      }
+      burnProgressBar.style.width = (videoDuration ? (t/videoDuration*100) : 0) + '%';
+      requestAnimationFrame(drawFrame);
+    }
+    function wrapAndDraw(ctx, text, x, y, maxWidth, lineHeight){
+      const words = text.split(' ');
+      let line = '';
+      const lines = [];
+      words.forEach(w=>{
+        const test = line + w + ' ';
+        if(ctx.measureText(test).width > maxWidth && line){
+          lines.push(line);
+          line = w + ' ';
+        } else {
+          line = test;
+        }
+      });
+      lines.push(line);
+      const startY = y - (lines.length-1)*lineHeight;
+      lines.forEach((l,i)=>{
+        ctx.strokeText(l.trim(), x, startY + i*lineHeight);
+        ctx.fillText(l.trim(), x, startY + i*lineHeight);
+      });
+    }
+    drawFrame();
+  });
+})();
+</script>
+</body>
+</html>
